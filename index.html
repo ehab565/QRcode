@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Create a QR</title>
+
+  <!-- Tailwind -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- مكتبة QR -->
+  <script src="https://cdn.jsdelivr.net/npm/qr-code-styling@1.5.0/lib/qr-code-styling.js"></script>
+
+  <!-- أيقونة -->
+  <link rel="icon" href="https://i.imgur.com/5QYRqZp.png" type="image/png">
+</head>
+
+<body class="bg-gray-100 min-h-screen flex flex-col items-center p-6">
+
+  <h1 class="text-3xl font-bold text-gray-900 mb-6">مولد QR حديث</h1>
+
+  <!-- صندوق الإدخال -->
+  <div class="w-full max-w-xl bg-white p-6 rounded-2xl shadow-md">
+    <input id="urlInput" type="text" placeholder="أدخل الرابط هنا..."
+      class="w-full p-3 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-black mb-4" />
+
+    <button id="generateBtn"
+      class="w-full bg-black text-white py-3 rounded-xl text-lg font-semibold hover:bg-gray-900 transition">
+      توليد QR
+    </button>
+  </div>
+
+  <!-- عرض QR -->
+  <div id="qrContainer" class="mt-8 hidden flex-col items-center">
+    <div id="qrHolder" class="bg-white p-4 rounded-2xl shadow-md"></div>
+
+    <button id="downloadBtn"
+      class="mt-4 bg-blue-600 text-white px-6 py-2 rounded-xl font-semibold hover:bg-blue-700 transition">
+      تحميل الصورة
+    </button>
+  </div>
+
+  <!-- أحدث QR Codes -->
+  <div class="w-full max-w-3xl mt-12">
+    <h2 class="text-2xl font-bold mb-4">آخر 5 رموز QR</h2>
+    <div id="recentList" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4"></div>
+  </div>
+
+<script>
+  const urlInput = document.getElementById("urlInput");
+  const generateBtn = document.getElementById("generateBtn");
+  const qrContainer = document.getElementById("qrContainer");
+  const qrHolder = document.getElementById("qrHolder");
+  const downloadBtn = document.getElementById("downloadBtn");
+  const recentList = document.getElementById("recentList");
+
+  let qrCode = new QRCodeStyling({
+    width: 260,
+    height: 260,
+    type: "canvas",
+    data: "",
+    dotsOptions: { color: "#000", type: "rounded" },
+    backgroundOptions: { color: "#ffffff" },
+  });
+
+  function loadRecent() {
+    recentList.innerHTML = "";
+    const items = JSON.parse(localStorage.getItem("recentQR")) || [];
+
+    items.forEach(item => {
+      const card = document.createElement("div");
+      card.className = "bg-white p-4 rounded-xl shadow";
+
+      card.innerHTML = `
+        <img src="${item.img}" class="w-full rounded-lg" />
+        <p class="text-sm mt-2 break-all text-gray-700">${item.url}</p>
+        <button onclick="openURL('${item.url}')" class="mt-2 bg-black text-white py-2 w-full rounded-lg">فتح الرابط</button>
+      `;
+
+      recentList.appendChild(card);
+    });
+  }
+
+  function saveRecent(url, img) {
+    let items = JSON.parse(localStorage.getItem("recentQR")) || [];
+
+    items.unshift({ url, img });
+    items = items.slice(0, 5);
+
+    localStorage.setItem("recentQR", JSON.stringify(items));
+    loadRecent();
+  }
+
+  function openURL(link) {
+    window.open(link, "_blank");
+  }
+
+  generateBtn.addEventListener("click", async () => {
+    const url = urlInput.value.trim();
+    if (!url) return alert("الرجاء إدخال رابط صالح!");
+
+    qrCode.update({ data: url });
+
+    qrHolder.innerHTML = "";
+    qrCode.append(qrHolder);
+
+    qrContainer.classList.remove("hidden");
+
+    // --- تحويل Blob إلى Base64 حتى يبقى محفوظاً بعد الخروج من الموقع ---
+    const blob = await qrCode.getRawData("png");
+    const reader = new FileReader();
+
+    reader.onloadend = () => {
+      const dataUrl = reader.result; // الصورة بصيغة Base64
+
+      downloadBtn.onclick = () => {
+        const a = document.createElement("a");
+        a.href = dataUrl;
+        a.download = "qrcode.png";
+        a.click();
+      };
+
+      saveRecent(url, dataUrl);
+    };
+
+    reader.readAsDataURL(blob);
+  });
+
+  loadRecent();
+</script>
+
+</body>
+</html>
